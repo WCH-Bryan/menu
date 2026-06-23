@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>郵輪俱樂部數位菜單系統</title>
+    <!-- 已移除外部 Tailwind CDN，確保 100% 離線運作 -->
+    <style>
+        :root {
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-500: #64748b;
+            --slate-600: #475569;
+            --slate-700: #334155;
+            --slate-800: #1e293b;
+            --slate-900: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--slate-50);
+            color: var(--slate-800);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 隱藏捲軸但保持可滑動 */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* --- 側邊欄 / 頂部導覽列 (響應式) --- */
+        aside {
+            background-color: #ffffff;
+            border-bottom: 1px solid var(--slate-200);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .sidebar-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--slate-100);
+            display: none; /* 手機版隱藏標題，節省空間 */
+        }
+        
+        .sidebar-header h1 { font-size: 1.25rem; font-weight: 700; color: var(--slate-900); letter-spacing: 0.025em; }
+        .sidebar-header p { font-size: 0.875rem; color: var(--slate-500); margin-top: 0.25rem; }
+
+        nav {
+            display: flex;
+            flex-direction: row; /* 手機端橫向滑動 */
+            overflow-x: auto;
+            padding: 0.75rem 1rem;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            min-width: 160px; /* 手機端按鈕最小寬度 */
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn.active {
+            background-color: var(--slate-800);
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        .nav-btn.inactive {
+            color: var(--slate-600);
+        }
+        
+        .nav-btn.inactive:hover {
+            background-color: var(--slate-100);
+            color: var(--slate-900);
+        }
+
+        .nav-tw { font-size: 0.875rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+        .nav-en { font-size: 0.75rem; font-weight: 500; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+
+        /* --- 主內容區塊 --- */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: rgba(248, 250, 252, 0.5);
+            min-width: 0;
+        }
+
+        /* 頂部圖片與離線漸層備案 */
+        .header-image-container {
+            height: 10rem;
+            position: relative;
+            background: linear-gradient(135deg, var(--slate-700), var(--slate-900)); /* 離線無圖時的預設背景 */
+            flex-shrink: 0;
+        }
+
+        .header-image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .header-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.8), transparent);
+        }
+
+        .header-text {
+            position: absolute;
+            bottom: 1.5rem;
+            left: 1.5rem;
+            color: #ffffff;
+        }
+
+        .header-text h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.025em; margin-bottom: 0.25rem; }
+        .header-text p { color: var(--slate-200); font-size: 0.875rem; font-weight: 500; }
+
+        /* 表格區塊 */
+        .table-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        .table-card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+            border: 1px solid var(--slate-200);
+            overflow: hidden;
+        }
+
+        table { width: 100%; text-align: left; border-collapse: collapse; table-layout: fixed; }
+        thead { background-color: var(--slate-50); border-bottom: 1px solid var(--slate-200); }
+        th { padding: 1rem; font-weight: 600; color: var(--slate-700); font-size: 0.875rem; }
+        tbody tr { border-bottom: 1px solid var(--slate-100); transition: background-color 0.2s; }
+        tbody tr:hover { background-color: var(--slate-50); }
+        td { padding: 0.75rem 1rem; font-size: 0.875rem; vertical-align: top; }
+        
+        .td-category { width: 25%; color: var(--slate-500); font-weight: 500; }
+        .category-badge { display: inline-block; background-color: var(--slate-100); color: var(--slate-600); padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; }
+        .td-tw { width: 25%; color: var(--slate-800); font-weight: 500; }
+        .td-en { width: 25%; color: var(--slate-500); }
+        .td-note { width: 25%; color: var(--slate-500); line-height: 1.5; }
+
+        /* --- 桌面版配置 (大於 768px) --- */
+        @media (min-width: 768px) {
+            body { flex-direction: row; }
+            aside { width: 18rem; border-right: 1px solid var(--slate-200); border-bottom: none; height: 100%; }
+            .sidebar-header { display: block; }
+            nav { flex-direction: column; overflow-y: auto; overflow-x: hidden; padding: 1rem; }
+            .nav-btn { min-width: auto; }
+            .header-image-container { height: 12rem; }
+            .header-text { bottom: 1.5rem; left: 2rem; }
+            .header-text h2 { font-size: 1.875rem; }
+            .header-text p { font-size: 1rem; }
+            .table-wrapper { padding: 2rem; }
+            .td-category { width: 16.66%; }
+        }
+
+        /* 手機版表格卡片化 (避免內容被壓縮) */
+        @media (max-width: 767px) {
+            table, thead, tbody, th, td, tr { display: block; }
+            thead tr { position: absolute; top: -9999px; left: -9999px; } /* 隱藏表頭 */
+            tbody tr { padding: 1rem; border-bottom: 8px solid var(--slate-50); }
+            td { padding: 0.25rem 0; width: 100% !important; border: none; }
+            .td-tw { font-size: 1rem; color: var(--slate-900); font-weight: 600; margin-top: 0.25rem; }
+            .td-en { font-size: 0.75rem; margin-bottom: 0.5rem; }
+            .td-note::before { content: "備註："; font-weight: 600; color: var(--slate-700); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 側邊欄 / 頂部導覽列 -->
+    <aside>
+        <div class="sidebar-header">
+            <h1>餐飲營運系統</h1>
+            <p>數位菜單總覽 (離線版)</p>
+        </div>
+        <nav id="nav-container" class="scrollbar-hide">
+            <!-- 按鈕由 JavaScript 注入 -->
+        </nav>
+    </aside>
+
+    <!-- 主內容區塊 -->
+    <main>
+        <!-- 頂部圖片 (若離線則顯示底層 CSS 漸層) -->
+        <div class="header-image-container">
+            <img id="restaurant-image" src="" onerror="this.style.display='none'" alt="Restaurant Banner">
+            <div class="header-overlay"></div>
+            <div class="header-text">
+                <h2 id="restaurant-name-tw">載入中...</h2>
+                <p id="restaurant-name-en">Loading...</p>
+            </div>
+        </div>
+
+        <!-- 表格區塊 -->
+        <div class="table-wrapper scrollbar-hide">
+            <div class="table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 16.66%">餐點類別</th>
+                            <th style="width: 25%">中文品名</th>
+                            <th style="width: 25%">英文品名</th>
+                            <th style="width: 33.33%">口味備註</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-tbody">
+                        <!-- 資料由 JavaScript 注入 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const menuData = [
+            {
+                id: "navigators", nameTw: "航海家俱樂部晚餐廳", nameEn: "Navigator's Club",
+                items: [
+                    { category: "麵包", tw: "魔法烘焙綜合麵包", en: "Mini Herb Brioche · Soft White · Whole Wheat Rolls", note: "綜合款式" },
+                    { category: "開胃菜", tw: "森林精靈的香煎舞菇", en: "Sautéed Maitake Mushrooms", note: "素食; 佐芝麻胡麻鮮酪泥、皇宮菜、鮮菇高湯與柑橘油醋" },
+                    { category: "開胃菜", tw: "仙女谷的清脆西洋梨沙拉", en: "Fennel, Bartlett Pear, Tatsoi Salad", note: "素食; 含茴香、塔塔菜、曼徹格乾酪、蜜蠟核桃與雪莉酒醋" },
+                    { category: "開胃菜", tw: "航海家的寶藏黃鰭鮪魚刺身", en: "Porcini-spiced Ahi Tuna Sashimi", note: "海鮮; 牛肝菌風味、醃漬蓮藕、蠔菇、黑芝麻脆片與芥末柚子美乃滋" },
+                    { category: "開胃菜", tw: "皇室御用油封鴨肉派", en: "Duck Confit Pastilla", note: "肉類; 含椰棗、杏桃、生薑、紅甜椒、番紅花與黑覆盆子果醬" },
+                    { category: "開胃菜", tw: "奇幻國度泰式鮮蝦南瓜濃湯", en: "Thai Shrimp Pumpkin Soup", note: "海鮮; 佐溫潤椰奶、香菜與香茅" },
+                    { category: "開胃菜", tw: "魔法花園爐烤番茄濃湯", en: "Roasted Roma Tomato Soup", note: "素食; 佐酸種紫羅勒麵包脆片" },
+                    { category: "主菜", tw: "探險家泰式水上船麵", en: "Thai Boat Noodles", note: "海陸雙拼; 含米線、蝦、嫩雞、紅辣椒醬、花生、萊姆" },
+                    { category: "主菜", tw: "秋日童話奶油南瓜燉飯", en: "Roasted Butternut Squash Risotto", note: "素食; 含鼠尾草、迷你韭蔥、新鮮菠菜與烤榛果" },
+                    { category: "主菜", tw: "阿格拉巴香料烤雞咖哩", en: "Chicken Tikka Masala", note: "肉類; 附孜然飯、小黃瓜番茄沙拉、薄荷優格與煎餅" },
+                    { category: "主菜", tw: "龍宮秘製味噌海鱸魚", en: "Miso-glazed Chilean Sea Bass", note: "海鮮; 佐青江菜、壽司米與韓式大白菜泡菜" },
+                    { category: "主菜", tw: "綠洲幻影摩洛哥香料烤南瓜", en: "Moroccan-spiced Roasted Kabocha", note: "純素; 含茄子番茄沙拉、鷹嘴豆、肉桂糙米、北非小米、口袋餅" },
+                    { category: "主菜", tw: "好萊塢紅毯極品黑胡椒菲力", en: "Peppered Filet Mignon", note: "肉類; 含四季豆、培根、馬鈴薯餅佐粉紅胡椒咖啡歐蕾醬" },
+                    { category: "主菜", tw: "魔法異國慢燉蔬菜咖哩", en: "Pav Bhaji Slow-cooked Vegetable Curry", note: "素食; 含薑黃、孜然、香菜、檸檬，佐飯、優格與帕夫小麵包" },
+                    { category: "主菜", tw: "小美人魚的深海龍蝦沙拉", en: "Lobster Salad", note: "海鮮; 含奶油萵苣、苦苣、酪梨、豆薯、芹菜、酥炸青香蕉片" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "肉類; 佐甜黑醬油、薑蒜醬與秘製辣椒醬" },
+                    { category: "主菜", tw: "叢林奇航香蕉葉蒸鮭魚", en: "Banana Leaf Steamed Filet of Salmon", note: "海鮮; 附白飯與青江菜" },
+                    { category: "甜點", tw: "奇幻黑森林熔岩巧克力蛋糕", en: "Chocolate Molten Cake", note: "含雙重巧克力醬、牛奶巧克力脆士、抹茶冰淇淋 ($15.00)" },
+                    { category: "甜點", tw: "夢幻紫薯焦糖烤布蕾", en: "Ube Creme Brulee", note: "佐香脆椰香義大利脆餅" },
+                    { category: "甜點", tw: "仙女教母的藍莓檸檬巴伐利亞", en: "Blueberry-Lemon Bavarian Cream", note: "含藍莓果盤、檸檬糖塊、覆盆子蛋白霜脆餅" },
+                    { category: "甜點", tw: "熱帶島嶼椰香西米露", en: "Coconut-Tapioca Pudding", note: "純素; 佐芒果草莓薄荷莎莎醬" },
+                    { category: "甜點", tw: "米妮的最愛：草莓蛋糕聖代", en: "Strawberry Shortcake Sundae", note: "含香草冰淇淋、草莓果盤與輕盈鮮奶油" },
+                    { category: "兒童餐", tw: "溫暖擁抱番茄濃湯", en: "Roasted Creamy Tomato Soup", note: "含香脆起司扭結麵包" },
+                    { category: "兒童餐", tw: "歡樂農場玉米毛豆沙拉", en: "Sweet Corn and Edamame Salad", note: "含綜合生菜、菠菜、玉米、毛豆" },
+                    { category: "兒童餐", tw: "媽媽的溫馨雞肉派", en: "Chicken Pot Pie", note: "含紅蘿蔔、馬鈴薯、芹菜與青豆" },
+                    { category: "兒童餐", tw: "小飛俠金黃酥脆鱈魚", en: "Panko Crusted Cod", note: "附美乃滋塔塔醬" },
+                    { category: "兒童餐", tw: "玩具總動員BBQ烤雞披薩", en: "Barbecue Chicken Pizza", note: "-" },
+                    { category: "兒童餐", tw: "米奇迷你起司漢堡", en: "Mini Cheeseburger", note: "含鬆軟布里歐麵包" },
+                    { category: "兒童餐", tw: "勇士爐烤火雞胸肉", en: "Roasted Turkey Breast", note: "含藜麥、地瓜、爐烤紅蘿蔔條與蘋果片" },
+                    { category: "兒童餐", tw: "旋轉木馬全麥螺旋麵", en: "Whole Wheat Spiral Pasta", note: "含番茄醬汁、奶油南瓜、櫛瓜與水果沙拉" },
+                    { category: "兒童餐", tw: "好萊塢大秀杯子蛋糕", en: "Showtime Cupcake", note: "含焦糖奶油霜與糖霜爆米花" }
+                ]
+            },
+            {
+                id: "pixar", nameTw: "皮克斯市集餐廳", nameEn: "Pixar Market Restaurant",
+                items: [
+                    { category: "麵包", tw: "魔法烘焙綜合麵包", en: "Matcha Marble · Soft White · Whole Wheat Rolls", note: "抹茶大理石、軟白、全麥餐包" },
+                    { category: "開胃菜", tw: "盛夏微風青木瓜沙拉", en: "Green Papaya Salad", note: "含長豆、辣椒、小番茄，佐棕櫚糖萊姆醬" },
+                    { category: "開胃菜", tw: "熱帶島嶼夏日生春捲", en: "Summer Roll", note: "鮮蝦、冬粉、香菜、黃瓜、羅勒，佐特製海鮮醬" },
+                    { category: "開胃菜", tw: "小米主廚的松露牛肝菌福袋麵", en: "Porcini Sacchetti", note: "義大利餃、瑞士與芳提娜乾酪，佐普羅賽克氣泡酒醬" },
+                    { category: "開胃菜", tw: "義大利風情風乾牛肉薄片", en: "Sliced Bresaola", note: "搭配傳家寶番茄與花椒風味羊奶起司" },
+                    { category: "開胃菜", tw: "綠野仙蹤寶石生菜沙拉", en: "Baby Gem Salad", note: "小寶石萵苣、櫻桃番茄、烤玉米，佐孜然酪梨奶油醬" },
+                    { category: "開胃菜", tw: "東方神龍酸辣湯", en: "Hot Sour Soup", note: "豆腐、紅蘿蔔、香菇、竹筍，點綴鎮江香醋" },
+                    { category: "開胃菜", tw: "巴黎街頭法式洋蔥湯", en: "French Onion Soup", note: "搭配香濃格呂耶爾起司烤麵包塊" },
+                    { category: "主菜", tw: "蘇丹御用沙希庫瑪雞肉咖哩", en: "Chicken Shahi Korma", note: "-" },
+                    { category: "主菜", tw: "羅馬假期雙子星肉醬麵", en: "Gemelli Bolognese", note: "-" },
+                    { category: "主菜", tw: "魔法金絲哈魯米起司派", en: "Sesame Halloumi Filo Parcels", note: "-" },
+                    { category: "主菜", tw: "海底總動員嫩煎鮭魚菲力", en: "Seared Verlasso Salmon Fillet", note: "-" },
+                    { category: "主菜", tw: "超人特攻隊爐烤肋眼牛排", en: "Roasted Prime Rib of Beef", note: "-" },
+                    { category: "主菜", tw: "茉莉公主的泥爐烤茄子泥", en: "Baingan Bharta", note: "-" },
+                    { category: "主菜", tw: "探險家熱帶芒果雞肉沙拉", en: "Mango-Chicken Salad", note: "-" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken Rice", note: "-" },
+                    { category: "主菜", tw: "叢林奇航香蕉葉蒸鮭魚", en: "Banana Leaf Steamed Fillet of Salmon", note: "-" },
+                    { category: "主菜", tw: "胡迪警長的炭烤穀飼沙朗牛排", en: "Grilled Grain-fed Sirloin Steak", note: "-" },
+                    { category: "甜點", tw: "夢幻白巧克力麵包布丁", en: "White Chocolate Bread Pudding", note: "奶油糖醬、杏仁佛羅倫汀脆餅、香草冰淇淋" },
+                    { category: "甜點", tw: "陽光柑橘杏仁蛋糕", en: "Orange Almond Cake", note: "搭配芭樂果膠與荔枝優格奶霜" },
+                    { category: "甜點", tw: "夏日微風檸檬泰式羅勒塔", en: "Lemon Thai Basil Tart", note: "檸檬凝乳、泰式羅勒鮮奶油甘納許與覆盆子醬" },
+                    { category: "甜點", tw: "海洋奇緣椰香米布丁", en: "Coconut Rice Pudding", note: "無糖選項" },
+                    { category: "甜點", tw: "卡爾爺爺的歡樂巧克力聖代", en: "Chocolate Fudge Sundae", note: "香草冰淇淋、胡桃布朗尼、濃郁巧克力醬" },
+                    { category: "兒童餐", tw: "哈茱蒂的香甜胡蘿蔔湯", en: "Sweet Carrot Soup", note: "搭配香酥奶油烤麵包塊" },
+                    { category: "兒童餐", tw: "蟲蟲危機田園沙拉", en: "Garden Salad", note: "新鮮綜合生菜、胡蘿蔔絲、黃瓜片" },
+                    { category: "兒童餐", tw: "海陸大進擊", en: "Surf and Turf", note: "沙朗牛排與炭烤鮮蝦" },
+                    { category: "兒童餐", tw: "青春養成記日式雞肉煎餃", en: "Chicken Potstickers", note: "搭配照燒芝麻醬" },
+                    { category: "兒童餐", tw: "彈簧狗迷你起司漢堡", en: "Mini Cheeseburger", note: "搭配鬆軟布里歐麵包" },
+                    { category: "兒童餐", tw: "羅賓漢火雞肉醬麵", en: "Turkey Bolognese", note: "義大利寬麵、蒸胡蘿蔔與蘋果片" },
+                    { category: "兒童餐", tw: "魔法滿屋全麥筆管麵", en: "Whole Wheat Penne Pasta", note: "番茄醬汁、莫札瑞拉起司、青花菜" },
+                    { category: "兒童餐", tw: "翠絲的草莓起司蛋糕", en: "Strawberry Cheesecake", note: "香草起司蛋糕、草莓果盤與輕盈鮮奶油" }
+                ]
+            },
+            {
+                id: "tilwemeet", nameTw: "直到再相見餐廳", nameEn: "'Til We Meet Again (Adventure)",
+                items: [
+                    { category: "麵包", tw: "魔法烘焙綜合麵包", en: "Garlic · Soft White · Whole Wheat Rolls", note: "大蒜、軟白麵包、全麥麵包卷" },
+                    { category: "開胃菜", tw: "翠玉精靈香煎蔬菜餃", en: "Seared Vegetable Dumplings", note: "佐青江菜絲、毛豆與特調黑醋醬油" },
+                    { category: "開胃菜", tw: "亞特蘭提斯秘製海灣蝦", en: "Pickled Gulf Shrimp", note: "佐薩摩蜜橘沙拉、油封紅洋蔥、鮮嫩菠菜葉與皺葉萵苣" },
+                    { category: "開胃菜", tw: "愛麗絲的秘密花園黃瓜捲", en: "Cucumber Garden Roll", note: "鮮脆紅蘿蔔、甜椒、櫛瓜、香菜佐白醬油檸檬醬汁" },
+                    { category: "開胃菜", tw: "辛巴達的黃金蔬菜咖哩餃", en: "Vegetable Samosa", note: "融合馬鈴薯、青豆、孜然、生薑，佐羅望子與薄荷酸辣醬" },
+                    { category: "開胃菜", tw: "海洋奇緣蒔蘿梅爾檸檬醃鮮蝦", en: "Dill and Meyer Lemon-marinated Shrimp", note: "明尼奧拉橘、英國黃瓜、法式酸奶油與鮭魚子" },
+                    { category: "開胃菜", tw: "夏日綠洲西瓜蜜橘白蘿蔔沙拉", en: "Watermelon, Orange, Daikon Radish Salad", note: "苦苣、酪梨佐萊姆德麥拉拉蔗糖醬汁" },
+                    { category: "開胃菜", tw: "熱帶叢林冰鎮芒果濃湯", en: "Chilled Mango Soup", note: "點綴百香果、生薑與椰奶" },
+                    { category: "開胃菜", tw: "兔子雷哥的最愛：胡蘿蔔香菜濃湯", en: "Carrot and Cilantro Soup", note: "搭配香甜香蕉麵包脆丁" },
+                    { category: "主菜", tw: "木蘭家鄉味港式雲吞麵", en: "Hong Kong Wonton", note: "雞肉雲吞、濃郁雞骨高湯、蜜汁叉燒、雞蛋麵與季節時蔬" },
+                    { category: "主菜", tw: "幸運貓滿腹酥炸雞胸肉", en: "Chicken Breast Katsu", note: "搭配白飯、日式咖哩與日式豬排醬" },
+                    { category: "主菜", tw: "阿格拉巴宮廷瑪萊鮮蝦咖哩", en: "Chungdi Malai Shrimp Curry", note: "薑黃、椰香葛拉姆馬薩拉香料，佐印度煎餅、香米與萊姆" },
+                    { category: "主菜", tw: "禪意花園香菇豆腐烏龍麵", en: "Shittake and Tofu Udon", note: "烏龍麵、青江菜、昆布、蠔菇與味噌香菇高湯" },
+                    { category: "主菜", tw: "尋夢環遊記碳烤鮪魚排", en: "Grilled Tuna Steak", note: "黑豆泥、新鮮乾酪、酥脆木薯與烤玉米墨西哥辣椒莎莎醬" },
+                    { category: "主菜", tw: "龍之焰薑汁照燒安格斯牛菲力", en: "Ginger-Teriyaki Dusted Angus Beef Tenderloin", note: "芥末馬鈴薯泥、青江菜與羅望子燒烤濃縮醬汁" },
+                    { category: "主菜", tw: "寶萊塢狂歡乳酪蔬菜咖哩", en: "Paneer Jalfrezi", note: "印度茅屋起司、甜椒、香料，佐印度香米、煎餅與薄荷優格醬" },
+                    { category: "主菜", tw: "神燈精靈的羊肉沙威瑪沙拉", en: "Lamb Shawarma Salad", note: "孜然手撕羊腿肉、洋蔥、番茄、醃紫高麗菜、鷹嘴豆與檸檬優格醬" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "經典海南雞佐甜黑醬油、薑蒜醬與秘製辣椒醬" },
+                    { category: "主菜", tw: "叢林奇航香蕉葉蒸鮭魚", en: "Banana Leaf Steamed Fillet of Salmon", note: "清蒸鮭魚菲力附白飯與青江菜" },
+                    { category: "甜點", tw: "盛夏陽光芒果百香果慕斯", en: "Mango-Passion Fruit Creme", note: "芒果果盤、椰香馬卡龍底與芭樂法式水果軟糖" },
+                    { category: "甜點", tw: "泰山的叢林香蕉太妃糖暖布丁", en: "Warm Banana Sticky Toffee Pudding", note: "佐海鹽焦糖醬與香草冰淇淋" },
+                    { category: "甜點", tw: "奇奇蒂蒂的焦糖夏威夷豆起司塔", en: "Caramel-Macadamia Nut Cheesecake Tart", note: "牛奶巧克力慕斯與焦糖甘納許" },
+                    { category: "甜點", tw: "船長專屬星空聖代", en: "The Captain's Table Sundae", note: "薄荷巧克力碎片冰淇淋、濃郁巧克力醬、鮮奶油與酥脆蛋白霜" },
+                    { category: "甜點", tw: "睡美人覆盆子烤布蕾", en: "Raspberry Creme Brulee", note: "無糖選項" },
+                    { category: "甜點", tw: "黑魔女的魔鏡巧克力起司蛋糕", en: "Chocolate Cheesecake", note: "巧克力戚風蛋糕與巧克力鏡面糖霜" }
+                ]
+            },
+            {
+                id: "animatortable", nameTw: "動畫師餐桌午餐", nameEn: "Animator's Table Lunch",
+                items: [
+                    { category: "沙拉", tw: "清脆蘿蔓冰山萵苣沙拉", en: "Chop Romaine Leaf and Iceberg Salad", note: "附櫻桃番茄、紅洋蔥絲、黃瓜、胡蘿蔔，可選烤雞胸或烤鮭魚" },
+                    { category: "沙拉", tw: "尼斯風黃鰭鮪魚沙拉", en: "Ahi Tuna Niçoise", note: "四季豆、手指馬鈴薯、尼斯橄欖、鵪鶉蛋，佐黑胡椒與第戎芥末醬" },
+                    { category: "小盤", tw: "蒸籠魔法雞肉燒賣", en: "Steamed Chicken Siu Mai Dumplings", note: "搭配飛魚卵、蒸時蔬與薑蒜醬" },
+                    { category: "小盤", tw: "海洋鮭魚餅", en: "Salmon Fish Cake", note: "含蒔蘿、甜青豆、馬鈴薯與番茄酸甜醬" },
+                    { category: "小盤", tw: "爐烤花椰菜濃湯", en: "Roasted Cauliflower Soup", note: "帶有孜然香氣，撒上烤芝麻點綴" },
+                    { category: "主廚推薦", tw: "紅毯牛排薯條", en: "Steak Frites", note: "沙朗牛排、薯條、烤番茄，佐龍蒿香草奶油" },
+                    { category: "主廚推薦", tw: "義式烤筆管麵", en: "Baked Ziti Pasta", note: "普羅旺斯醬、羅勒、菠菜、辣椒、蒜與瑞可塔起司" },
+                    { category: "主廚推薦", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "佐甜黑醬油、薑蒜醬與辣椒醬" },
+                    { category: "漢堡", tw: "經典米奇漢堡", en: "The Classic Burger", note: "烤布里歐麵包、安格斯牛肉、芝麻葉、切達起司，附薯條與涼拌捲心菜" },
+                    { category: "漢堡", tw: "魔法黑豆漢堡", en: "Black Bean Burger", note: "香料黑豆排、酪梨醬、傑克胡椒起司、法式煎烤椒洋蔥，附地瓜薯條" },
+                    { category: "漢堡", tw: "奇想植物起司漢堡", en: "The Impossible Cheeseburger", note: "植物肉漢堡排、切達起司，佐烤蒜味美乃滋與薯條" },
+                    { category: "甜點", tw: "草莓千層酥", en: "Strawberry Mille-Feuille", note: "層疊酥皮、香草卡士達與新鮮草莓" },
+                    { category: "甜點", tw: "溫暖蘋果肉桂可麗餅", en: "Warm Apple-Cinnamon Crêpe", note: "青蘋果、卡士達醬、焦糖醬與香草冰淇淋" },
+                    { category: "甜點", tw: "榛果義式冰淇淋聖代", en: "Hazelnut Gelato Style Ice Cream Sundae", note: "榛果冰淇淋、義式脆餅、巧克力醬與鮮奶油" }
+                ]
+            },
+            {
+                id: "animatorpalate", nameTw: "動畫師餐盤晚餐廳", nameEn: "Animator's Palate",
+                items: [
+                    { category: "麵包", tw: "魔法烘焙綜合麵包", en: "Spring Onion Cheese · Soft White · Whole Wheat Rolls", note: "青蔥起司、軟白麵包、全麥麵包卷" },
+                    { category: "開胃菜", tw: "尋龍使者韓式烤牛肉刈包", en: "Korean Barbecue Beef Steamed Bao", note: "搭配醃黃瓜與韓式苦椒海鮮醬 (Meat)" },
+                    { category: "開胃菜", tw: "熊貓村清爽米線沙拉", en: "Rice Noodle Salad", note: "含白蘿蔔、黃瓜、紅蘿蔔等，佐米醋與龍舌蘭萊姆醬汁 (Vegetarian)" },
+                    { category: "開胃菜", tw: "神龍秘製壽司捲", en: "Dragon Roll", note: "辣味鮪魚捲、蒲燒淡水鰻魚、酪梨與特製鰻魚醬 (Seafood)" },
+                    { category: "開胃菜", tw: "叢林探險沙嗲烤雞串", en: "Chicken Satay", note: "搭配椰香飯、黃瓜、印尼甜醬油與烤花生沾醬 (Meat)" },
+                    { category: "開胃菜", tw: "奇幻綠洲棕櫚心沙拉", en: "Hearts of Palm", note: "綜合時蔬、柑橘醬汁，並點綴歡樂爆米花 (Vegetarian)" },
+                    { category: "開胃菜", tw: "奧林帕斯經典凱薩沙拉", en: "Romaine Heart Caesar Salad", note: "蘿蔓之心、櫻桃番茄、帕馬森乾酪、烤巧巴達麵包丁與凱薩醬 (Vegetarian)" },
+                    { category: "開胃菜", tw: "木蘭家傳鮮雞雲吞湯", en: "Wonton Soup", note: "軟嫩雞肉雲吞、濃郁雞高湯、生薑、大白菜與青蔥 (Meat)" },
+                    { category: "開胃菜", tw: "史迪奇的夏威夷玉米芋頭濃湯", en: "Molokai Corn and Taro Chowder", note: "鮮甜黃玉米粒與青蔥段 (Vegetarian)" },
+                    { category: "主菜", tw: "獅城尋寶椰香叻沙", en: "Laksa Lemak", note: "鮮蝦、豆卜(油豆腐)、叻沙葉與些許辣椒 (Seafood)" },
+                    { category: "主菜", tw: "茉莉公主的奶油燉雞", en: "Murgh Makhani Butter Chicken", note: "葛拉姆馬薩拉香料、香菜，佐茉莉香米、薄荷優格醬與印度煎餅 (Meat)" },
+                    { category: "主菜", tw: "川頓國王的香煎太平洋干貝", en: "Pan-seared Pacific Scallops", note: "搭配松露洋菇燉飯、烤榛果與芝麻葉檸檬油點綴 (Seafood)" },
+                    { category: "主菜", tw: "莫娜的島嶼風味豆腐波奇碗", en: "Tofu Poke", note: "豆腐、糙米、酪梨等，佐芥末檸檬醬汁 (Vegan)" },
+                    { category: "主菜", tw: "水手香煎地中海鱸魚排", en: "Pan-seared Branzino Fillet", note: "茴香、白腰豆、橄欖、甜椒、馬鈴薯與拉曼查番紅花高湯 (Seafood)" },
+                    { category: "主菜", tw: "野獸莊園慢烤迷迭香牛菲力", en: "Carved Slow-roasted Rosemary Beef Tenderloin", note: "搭配第戎蜂蜜烤防風草泥、奶油四季豆與卡本內百里香肉汁 (Meat-Beef)" },
+                    { category: "主菜", tw: "森林王子香料蔬菜庫瑪咖哩", en: "Chettinad Vegetable Korma", note: "腰果、椰漿，佐茉莉香米、薄荷優格醬與印度煎餅 (Vegan)" },
+                    { category: "主菜", tw: "唐老鴨也瘋狂：蜜汁醬烤鴨肉木瓜沙拉", en: "Honey Soy-roasted Duck and Papaya Salad", note: "蔬菜搭配味噌薑汁醬 (Meat)" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "經典海南雞佐甜黑醬油、薑蒜醬與秘製辣椒醬 (Meat)" },
+                    { category: "主菜", tw: "叢林奇航香蕉葉蒸鮭魚", en: "Banana Leaf Steamed Filet of Salmon", note: "清蒸鮭魚菲力附白飯與青江菜 (Seafood)" },
+                    { category: "甜點", tw: "魔法森林杏仁洋梨塔", en: "Almond-Pear Tart", note: "糖水燉洋梨、杏仁奶油餡、抹茶脆士與香草冰淇淋" },
+                    { category: "甜點", tw: "料理鼠王的焦糖海鹽起司蛋糕", en: "Salted Caramel Cheesecake", note: "香草起司蛋糕、焦糖牛奶糖霜與花生醬米香脆餅" },
+                    { category: "甜點", tw: "夢幻極致巧克力三重奏", en: "Chocolate Decadence", note: "苦甜巧克力慕斯、松露巧克力慕斯與榛果戚風蛋糕" },
+                    { category: "甜點", tw: "仙女教母卡布奇諾慕斯", en: "Cappuccino Mousse", note: "卡布奇諾慕斯與覆盆子果泥 (無糖選項)" },
+                    { category: "甜點", tw: "米奇巧酥冰淇淋聖代", en: "Cookies 'n Cream Sundae", note: "巧酥冰淇淋、巧克力威化餅乾、巧克力糖漿與鮮奶油" },
+                    { category: "兒童餐", tw: "溫暖擁抱奶油馬鈴薯濃湯", en: "Creamed Potato Soup", note: "搭配紅蘿蔔與芹菜" },
+                    { category: "兒童餐", tw: "奇妙花園生菜沙拉", en: "Garden Salad", note: "新鮮綜合生菜、紅蘿蔔絲、黃瓜片" },
+                    { category: "兒童餐", tw: "大英雄天團日式炸雞排", en: "Chicken Katsu", note: "搭配黃瓜條、椰香飯與日式豬排醬" },
+                    { category: "兒童餐", tw: "木須龍金黃蔬菜春捲", en: "Crisp Vegetable Spring Rolls", note: "搭配海鮮醬沾醬" },
+                    { category: "兒童餐", tw: "史迪奇夏威夷BBQ烤雞披薩", en: "Hawaiian Barbecue Chicken Pizza", note: "-" },
+                    { category: "兒童餐", tw: "米奇迷你起司漢堡", en: "Mini Cheeseburger", note: "搭配鬆軟布里歐麵包" },
+                    { category: "兒童餐", tw: "活力滿點香烤雞肉", en: "Grilled Chicken", note: "搭配蘆筍段、清蒸迷你青江菜與芒果西米露" },
+                    { category: "兒童餐", tw: "小姐與流氓全麥義大利麵", en: "Whole Wheat Spaghetti Pasta", note: "搭配火雞肉丸、番茄醬、沙拉與蘋果片" },
+                    { category: "兒童餐", tw: "歡樂馬戲團巧克力圓頂", en: "Chocolate Dome", note: "巧克力慕斯、草莓果盤與巧克力布朗尼" }
+                ]
+            },
+            {
+                id: "enchantedsummer", nameTw: "魔幻夏日餐廳", nameEn: "Enchanted Summer Restaurant",
+                items: [
+                    { category: "麵包", tw: "魔法烘焙麵包籃", en: "Matcha Marble, Soft White, Whole Wheat Rolls", note: "抹茶大理石、柔白與全麥小餐包" },
+                    { category: "小盤", tw: "港點魔法豬肉鮮蝦燒賣", en: "Pork and Shrimp Shumai", note: "佐飛魚卵、黑醋與辣椒油" },
+                    { category: "小盤", tw: "盛夏微風青木瓜沙拉", en: "Green Papaya Salad", note: "含長豆、辣椒、番茄，佐棕櫚糖萊姆醬 (素食)" },
+                    { category: "小盤", tw: "熱帶島嶼夏日生春捲", en: "Summer Roll", note: "鮮蝦、冬粉、香菜、羅勒，佐海鮮醬" },
+                    { category: "小盤", tw: "小米主廚牛肝菌起司福袋麵", en: "Porcini Sacchetti", note: "牛肝菌餃、瑞士與芳提娜乾酪，佐普羅賽克氣泡酒醬 (素食)" },
+                    { category: "小盤", tw: "義式星光風乾牛肉薄片", en: "Sliced Bresaola", note: "搭配傳家寶番茄與花椒風味羊奶起司" },
+                    { category: "小盤", tw: "魔法花園寶石生菜沙拉", en: "Baby Gem Salad", note: "小寶石萵苣、櫻桃番茄、烤玉米，佐孜然酪梨奶油醬 (素食/無麩質)" },
+                    { category: "小盤", tw: "東方神龍酸辣湯", en: "Hot Sour Soup", note: "豆腐、紅蘿蔔、香菇、竹筍，點綴鎮江香醋 (素食)" },
+                    { category: "小盤", tw: "巴黎街角法式洋蔥湯", en: "French Onion Soup", note: "搭配香濃格呂耶爾起司烤麵包塊" },
+                    { category: "主菜", tw: "白丸豚骨拉麵", en: "Shiromaru", note: "豚骨高湯、叉燒、木耳、蠔菇與筍乾" },
+                    { category: "主菜", tw: "阿格拉巴宮廷雞肉庫瑪咖哩", en: "Chicken Shahi Korma", note: "胡蘆巴、優格、腰果，附茉莉香米、薄荷沾醬與印度烤餅" },
+                    { category: "主菜", tw: "羅馬假期雙子星肉醬麵", en: "Gemelli Bolognese", note: "慢燉小牛肉與牛肉肉醬，佐蒜味烤巧巴達麵包" },
+                    { category: "主菜", tw: "金絲芝麻哈魯米起司派", en: "Sesame Halloumi Filo Parcels", note: "地瓜芝麻泥、香料甜椒醬與爐烤葡萄番茄 (素食)" },
+                    { category: "主菜", tw: "海洋奇緣嫩煎鮭魚菲力", en: "Seared Verlasso Salmon Fillet", note: "佐加州野蜂蜜防風草泥、橙香茴香醬與黑蒜炒油菜花" },
+                    { category: "主菜", tw: "城堡盛宴爐烤頂級牛肋排", en: "Roasted Prime Rib of Beef", note: "雙烤馬鈴薯、花椰菜、爐烤紅蘿蔔，佐松露紅酒醬" },
+                    { category: "主菜", tw: "茉莉公主泥爐烤茄子泥", en: "Baingan Bharta", note: "茄子、番茄、生薑、大蒜，附印度香米、薄脆餅與優格沾醬 (素食)" },
+                    { category: "主菜", tw: "探險家熱帶芒果雞肉沙拉", en: "Mango-Chicken Salad", note: "香茅雞胸肉、芒果、石榴、黃瓜，佐橘子萊姆香菜醬" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "佐甜黑醬油、薑蒜醬與辣椒醬" },
+                    { category: "前菜(兒童)", tw: "兔子雷哥香甜胡蘿蔔湯", en: "Sweet Carrot Soup", note: "搭配香酥奶油烤麵包塊" },
+                    { category: "前菜(兒童)", tw: "魔法花園沙拉", en: "Garden Salad", note: "綜合生菜、胡蘿蔔絲、黃瓜片 (可選醬料)" },
+                    { category: "主菜(兒童)", tw: "海陸大冒險", en: "Surf and Turf", note: "沙朗牛排與炭烤鮮蝦 (附配菜)" },
+                    { category: "主菜(兒童)", tw: "青春養成記雞肉煎餃", en: "Chicken Potstickers", note: "搭配照燒芝麻醬 (附配菜)" },
+                    { category: "主菜(兒童)", tw: "米奇迷你起司漢堡", en: "Mini Cheeseburger", note: "搭配布里歐麵包 (附配菜)" },
+                    { category: "兒童均衡餐", tw: "羅賓漢火雞肉醬麵", en: "Turkey Bolognese", note: "義大利寬麵、蒸胡蘿蔔與蘋果片" },
+                    { category: "兒童均衡餐", tw: "魔法滿屋全麥筆管麵", en: "Whole Wheat Penne Pasta", note: "番茄醬、莫札瑞拉起司、青花菜與蘋果片" },
+                    { category: "甜點", tw: "夢幻白巧克力麵包布丁", en: "White Chocolate Bread Pudding", note: "奶油糖醬、杏仁脆餅、香草冰淇淋" },
+                    { category: "甜點", tw: "夏日精靈檸檬泰式羅勒塔", en: "Lemon Thai Basil Tart", note: "檸檬凝乳、泰式羅勒甘納許、覆盆子醬" },
+                    { category: "甜點", tw: "陽光柑橘杏仁蛋糕", en: "Orange-Almond Cake", note: "芭樂果膠、荔枝優格奶霜" },
+                    { category: "甜點", tw: "翠絲草莓起司蛋糕", en: "Strawberry Cheesecake", note: "香草起司蛋糕、草莓果盤、鮮奶油" },
+                    { category: "無加糖甜點", tw: "海洋奇緣椰香米布丁", en: "Coconut Rice Pudding", note: "佐草莓萊姆莎莎醬" },
+                    { category: "冰淇淋聖代", tw: "米奇米妮巧克力軟糖聖代", en: "Chocolate Fudge Sundae", note: "香草冰淇淋、胡桃布朗尼、巧克力醬、鮮奶油" },
+                    { category: "甜點", tw: "奇幻綜合冰淇淋", en: "Selection of Assorted Ice Cream", note: "各式口味精選" }
+                ]
+            },
+            {
+                id: "mainbreakfast", nameTw: "主餐廳早餐", nameEn: "Main Dining Room Breakfast",
+                items: [
+                    { category: "早餐冷盤", tw: "晨光冰鎮葡萄柚", en: "Chilled Grapefruit", note: "清爽新鮮葡萄柚切片" },
+                    { category: "早餐冷盤", tw: "繽紛鮮切水果碗", en: "Freshly Cut Fruit Bowl", note: "哈密瓜、西瓜、蜜瓜、鳳梨綜合水果碗" },
+                    { category: "早餐冷盤", tw: "煙燻鮭魚薄片", en: "Sliced Smoked Salmon", note: "佐奶油乳酪、洋蔥、酸豆與貝果" },
+                    { category: "早餐冷盤", tw: "自然魔法穀物優格杯", en: "Nature's Muesli", note: "麥片粥、燕麥、葡萄乾、乾果、優格、牛奶與蜂蜜混合" },
+                    { category: "早餐冷盤", tw: "優格選擇", en: "Assorted Fruit or Lowfat Plain Yogurt", note: "可選綜合水果風味或低脂原味優格" },
+                    { category: "大小朋友餐", tw: "高飛活力早餐盤", en: "Goofy's 'Get Up and Go'", note: "炒蛋、烤雞肉香腸、番茄，佐鮮切水果丁" },
+                    { category: "大小朋友餐", tw: "傑克船長哈密瓜小船", en: "Captain Jack's Melon Boat", note: "哈密瓜球置於草莓風味優格海上" },
+                    { category: "熱碗 Hot Bowls", tw: "溫暖燕麥粥", en: "Oatmeal", note: "佐楓糖漿與烤山核桃" },
+                    { category: "熱碗 Hot Bowls", tw: "暖心港式白粥", en: "Congee", note: "可選原味或雞肉口味；附油條、香菜、鹹蛋、枸杞與酥炸蔥酥" },
+                    { category: "熱碗 Hot Bowls", tw: "晨光炒飯 (泡菜)", en: "Fried Rice (Kimchi)", note: "韓式泡菜炒飯搭配太陽蛋" },
+                    { category: "熱碗 Hot Bowls", tw: "晨光炒飯 (雞肉)", en: "Fried Rice (Chicken)", note: "雞肉炒飯搭配太陽蛋" },
+                    { category: "烘焙 Bakery", tw: "魔法烘焙早餐籃", en: "Danish Pastries, Assorted Muffins, Croissants, Bagels, Doughnuts, English Muffins, Toast", note: "綜合丹麥酥、馬芬、可頌、貝果、甜甜圈、英式瑪芬與吐司，附果醬" },
+                    { category: "早餐精選", tw: "雲朵酪乳鬆餅", en: "Buttermilk Pancakes", note: "原味或巧克力豆風味；佐楓糖漿與打發奶油" },
+                    { category: "早餐精選", tw: "啟航雞蛋早餐", en: "Eggs for the Road", note: "炒蛋、荷包蛋或水煮蛋；附薯餅，搭配烤雞香腸、火腿或培根三選一" },
+                    { category: "早餐精選", tw: "客製魔法歐姆蛋", en: "Omelets", note: "火腿切達起司、單純切達起司或原味；附薯餅" },
+                    { category: "早餐精選", tw: "雞肉香腸馬鈴薯煎盤", en: "Chicken Sausage Hash", note: "太陽蛋搭配薯餅、烤雞香腸、香菜、青蔥、甜椒與融化傑克起司" },
+                    { category: "早餐精選", tw: "法式晨光吐司", en: "French Toast", note: "布里歐麵包浸泡蛋液煎至金黃；佐打發奶油與肉桂糖粉" },
+                    { category: "早餐精選", tw: "南印度香料脆餅", en: "Masala Dosa", note: "搭配辣味番茄醬 (Red Thokku)、馬鈴薯咖哩 (Potato Masala)、扁豆湯 (Sambar) 與薄荷香菜沾醬" }
+                ]
+            },
+            {
+                id: "hollywood", nameTw: "好萊塢星光俱樂部", nameEn: "Hollywood Spotlight Club Restaurant",
+                items: [
+                    { category: "麵包", tw: "星光烘焙麵包籃", en: "Mini Herb Brioche, Soft White, Whole Wheat Rolls", note: "迷你香草布里歐、柔白與全麥小餐包" },
+                    { category: "小盤", tw: "森林精靈香煎舞菇", en: "Sautéed Maitake Mushrooms", note: "佐芝麻胡麻鮮酪泥、皇宮菜、蘑菇高湯與柑橘油醋 (素食)" },
+                    { category: "小盤", tw: "仙女谷茴香西洋梨塔塔菜沙拉", en: "Fennel, Bartlett Pear, Tatsoi Salad", note: "含曼徹格乾酪、蜜蠟核桃與雪莉酒醋 (素食)" },
+                    { category: "小盤", tw: "航海家牛肝菌香料鮪魚刺身", en: "Porcini-spiced Ahi Tuna Sashimi", note: "含醃漬蓮藕、蠔菇、黑芝麻脆片與芥末柚子美乃滋" },
+                    { category: "小盤", tw: "皇室油封鴨肉酥派", en: "Duck Confit Pastilla", note: "含椰棗、杏桃、生薑、紅甜椒、番紅花與覆盆子醬" },
+                    { category: "小盤", tw: "義式夢幻布拉塔起司佐帕瑪火腿", en: "Burrata Mozzarella Cheese and Prosciutto di Parma", note: "含豬肉；佐蔓越莓葵花籽酥與烤血橙" },
+                    { category: "小盤", tw: "經典冰山萵苣楔形沙拉", en: "Classic Iceberg Wedge", note: "含豬肉；培根碎與藍紋起司醬" },
+                    { category: "小盤", tw: "奇幻國度泰式鮮蝦南瓜濃湯", en: "Thai Shrimp Pumpkin Soup", note: "含椰奶、香菜與檸檬草" },
+                    { category: "小盤", tw: "魔法花園爐烤羅馬番茄濃湯", en: "Roasted Roma Tomato Soup", note: "佐酸種紫羅勒脆片 (素食)" },
+                    { category: "主菜", tw: "探險家泰式船麵", en: "Thai Boat Noodles", note: "米線、鮮蝦、雞肉、羅望子紅辣椒醬、醃紅蔥、蛋與花生" },
+                    { category: "主菜", tw: "秋日童話奶油南瓜燉飯", en: "Roasted Butternut Squash Risotto", note: "含鼠尾草、韭蔥、菠菜與烤榛果 (素食)" },
+                    { category: "主菜", tw: "阿格拉巴香料烤雞瑪薩拉", en: "Chicken Tikka Masala", note: "孜然飯、小黃瓜番茄沙拉、優格與印度煎餅" },
+                    { category: "主菜", tw: "龍宮秘製味噌智利海鱸魚", en: "Miso-glazed Chilean Sea Bass", note: "佐青江菜、壽司米與韓式泡菜" },
+                    { category: "主菜", tw: "綠洲幻影摩洛哥香料烤南瓜", en: "Moroccan-spiced Roasted Kabocha and Calabaza", note: "茄泥醬、鷹嘴豆、肉桂糙米、北非小米與哈里薩優格 (素食)" },
+                    { category: "主菜", tw: "好萊塢紅毯黑胡椒菲力牛排", en: "Peppered Filet Mignon", note: "奶油四季豆、手指馬鈴薯餅佐粉紅胡椒咖啡歐蕾醬" },
+                    { category: "主菜", tw: "魔法異國慢燉蔬菜咖哩", en: "Pav Bhaji Slow-cooked Vegetable Curry", note: "薑黃、孜然、香菜、檸檬；附米、優格與帕夫小麵包 (素食)" },
+                    { category: "主菜", tw: "小美人魚深海龍蝦沙拉", en: "Lobster Salad", note: "奶油萵苣、酪梨、豆薯、芹菜、紫馬鈴薯、炸青香蕉片與黑豆" },
+                    { category: "主菜", tw: "神鳥秘製海南雞飯", en: "Hainanese Chicken, Rice", note: "佐甜黑醬油、薑蒜醬與辣椒醬" },
+                    { category: "主菜", tw: "叢林奇航香蕉葉蒸鮭魚菲力", en: "Banana Leaf Steamed Fillet of Salmon", note: "附白飯與青江菜" },
+                    { category: "甜點", tw: "奇幻熔岩巧克力蛋糕", en: "Chocolate Molten Cake", note: "雙重巧克力醬、牛奶巧克力脆士、抹茶冰淇淋" },
+                    { category: "甜點", tw: "夢幻紫薯焦糖烤布蕾", en: "Ube Crème Brûlée", note: "搭配椰香義大利脆餅" },
+                    { category: "甜點", tw: "仙女教母藍莓檸檬巴伐利亞奶霜", en: "Blueberry-Lemon Bavarian Cream", note: "藍莓果盤、檸檬糖塊、鮮莓果與覆盆子蛋白霜" },
+                    { category: "無加糖甜點", tw: "熱帶島嶼椰香西米露", en: "Coconut-Tapioca Pudding", note: "佐芒果草莓薄荷莎莎醬" },
+                    { category: "冰淇淋聖代", tw: "米妮草莓蛋糕聖代", en: "Strawberry Shortcake Sundae", note: "香草冰淇淋、草莓果盤與鮮奶油" },
+                    { category: "前菜", tw: "溫暖擁抱爐烤番茄濃湯", en: "Roasted Creamy Tomato Soup", note: "搭配香脆起司扭結麵包" },
+                    { category: "前菜", tw: "歡樂農場甜玉米毛豆沙拉", en: "Sweet Corn and Edamame Salad", note: "含綜合生菜、菠菜、玉米與毛豆" },
+                    { category: "主餐", tw: "媽媽溫馨雞肉派", en: "Chicken Pot Pie", note: "含紅蘿蔔、馬鈴薯、芹菜與青豆" },
+                    { category: "主餐", tw: "小飛俠金黃酥脆鱈魚", en: "Panko Crusted Cod", note: "搭配美乃滋塔塔醬" },
+                    { category: "主餐", tw: "玩具總動員 BBQ 烤雞披薩", en: "Barbecue Chicken Pizza", note: "-" },
+                    { category: "主餐", tw: "米奇迷你起司漢堡", en: "Mini Cheeseburger", note: "布里歐麵包" },
+                    { category: "兒童均衡餐", tw: "勇士爐烤火雞胸肉", en: "Roasted Turkey Breast", note: "藜麥、地瓜、爐烤紅蘿蔔條與蘋果片" },
+                    { category: "兒童均衡餐", tw: "旋轉木馬全麥螺旋麵", en: "Whole Wheat Spiral Pasta", note: "番茄醬汁、南瓜、櫛瓜與水果沙拉" },
+                    { category: "甜點", tw: "好萊塢大秀杯子蛋糕", en: "Showtime Cupcake", note: "香草蛋糕、焦糖奶油霜與糖霜爆米花" },
+                    { category: "甜點", tw: "奇幻綜合冰淇淋", en: "Selection of Assorted Ice Cream", note: "各式口味精選" }
+                ]
+            },
+            {
+                id: "pizzaplanet", nameTw: "比薩星球", nameEn: "Pizza Planet",
+                items: [
+                    { category: "披薩 (Pizza)", tw: "經典義式臘腸披薩", en: "Pepperoni Pizza", note: "經典口味，配上酥脆臘腸與濃郁起司" },
+                    { category: "披薩 (Pizza)", tw: "夏威夷鳳梨火腿披薩", en: "Hawaiian Pizza", note: "甜美鳳梨與鹹香火腿的經典組合" },
+                    { category: "披薩 (Pizza)", tw: "瑪格麗特披薩", en: "Margherita Pizza", note: "新鮮羅勒、番茄與莫札瑞拉起司的純粹風味" },
+                    { category: "披薩 (Pizza)", tw: "BBQ 烤雞披薩", en: "BBQ Chicken Pizza", note: "獨特 BBQ 醬汁搭配鮮嫩雞肉" },
+                    { category: "小盤 (Small Plates)", tw: "港點魔法豬肉鮮蝦燒賣", en: "Pork and Shrimp Shumai", note: "經典港式風味，皮薄餡多" }
+                ]
+            },
+            {
+                id: "grammatala", nameTw: "塔拉奶奶廚房", nameEn: "Gramma Tala's Kitchen",
+                items: [
+                    { category: "小盤", tw: "港點魔法豬肉鮮蝦燒賣", en: "Pork and Shrimp Shumai", note: "經典港式燒賣，鮮味十足" },
+                    { category: "小盤", tw: "太平洋風味涼拌海鮮", en: "Pacific Rim Seafood Salad", note: "清爽冷盤，融合海洋鮮甜風味" },
+                    { category: "主菜", tw: "茉莉公主印度香料烤雞", en: "Tandoori Chicken", note: "經典印度炭烤風味，香氣四溢" },
+                    { category: "主菜", tw: "熱帶風味烤鮭魚飯", en: "Tropical Grilled Salmon", note: "佐以熱帶醬汁，搭配精選米飯" },
+                    { category: "主菜", tw: "經典牛肉咖哩飯", en: "Beef Curry Rice", note: "濃郁咖哩醬汁搭配鮮嫩牛肉" },
+                    { category: "素食主菜", tw: "田園時蔬咖哩盤", en: "Garden Vegetable Curry", note: "綜合季節時蔬，適合素食者" }
+                ]
+            },
+            {
+                id: "mowgli", nameTw: "毛克利小食堂", nameEn: "Mowgli's Eatery",
+                items: [
+                    { category: "小盤", tw: "港點魔法豬肉鮮蝦燒賣", en: "Pork and Shrimp Shumai", note: "經典港式燒賣，鮮味十足" },
+                    { category: "配菜", tw: "經典季節時蔬", en: "Seasonal Vegetables", note: "採用當季新鮮蔬菜烹製" },
+                    { category: "配菜", tw: "黃金香料飯", en: "Fragrant Rice", note: "帶有淡雅香料風味的米飯" },
+                    { category: "自選碗/拼盤", tw: "烤雞肉風味拼盤", en: "Roasted Chicken Platter", note: "包含主廚秘製烤雞，風味濃厚" },
+                    { category: "自選碗/拼盤", tw: "鮮嫩牛肉風味拼盤", en: "Tender Beef Platter", note: "嚴選嫩牛肉，搭配特色醬汁" },
+                    { category: "自選碗/拼盤", tw: "蔬食樂園拼盤", en: "Garden Harvest Platter", note: "嚴選綜合時蔬，清爽無負擔" }
+                ]
+            },
+            {
+                id: "stitch", nameTw: "史迪奇歐哈娜燒烤", nameEn: "Stitch's Ohana Grill",
+                items: [
+                    { category: "主菜 (Entrees)", tw: "史迪奇 626 招牌堡", en: "The 626", note: "酪乳醃漬辣炸雞、脆冰山萵苣、番茄、蒔蘿鄉村醬、鬆軟地瓜麵包" },
+                    { category: "主菜 (Entrees)", tw: "呼哩呼哩 BBQ 手撕豬肉", en: "Barbecue Huli-Huli Pulled Pork", note: "酥脆洋蔥圈、烤鳳梨、夏威夷甜麵包" },
+                    { category: "主菜 (Entrees)", tw: "全牛肉熱狗", en: "All Beef Hot Dog", note: "椒鹽熱狗堡，搭配韓式泡菜與日式芥末美乃滋" },
+                    { category: "主菜 (Entrees)", tw: "德式香腸", en: "Bratwurst", note: "椒鹽熱狗堡，搭配韓式泡菜與日式芥末美乃滋" },
+                    { category: "主菜 (Entrees)", tw: "韓式辣醬漢堡", en: "Gochujang Burger", note: "安格斯牛肉、烤布里歐麵包、烤波特菇、紅蘿、泡菜、脆洋蔥、韓式辣醬美乃滋" },
+                    { category: "主菜 (Entrees)", tw: "經典漢堡", en: "The Classic", note: "安格斯牛肉、冰山萵苣、番茄、酸黃瓜、美式切達起司、芝麻布里歐麵包" },
+                    { category: "主菜 (Entrees)", tw: "奇想植物漢堡", en: "Impossible Burger", note: "龍蒿蒜味美乃滋、紅蔥醬、烤小麥麵包" },
+                    { category: "主菜 (Entrees)", tw: "黑藍起司牛肉漢堡", en: "Black and Blue Burger", note: "紐奧良香料安格斯牛、布里歐麵包、藍起司、冰山萵苣、漬紅洋蔥、蝦夷蔥蒜泥美乃滋" }
+                ]
+            },
+            {
+                id: "cosmic", nameTw: "宇宙烤串", nameEn: "Cosmic Kebabs",
+                items: [
+                    { category: "自選碗/拼盤", tw: "銀河炭烤烤串", en: "Grilled Kebabs", note: "經典炭烤肉類烤串" },
+                    { category: "自選碗/拼盤", tw: "中東香料沙威瑪", en: "Shawarma", note: "經典中東風味，香氣四溢" },
+                    { category: "自選碗/拼盤", tw: "蔬菜希什烤串", en: "Vegetable Shish Kebab", note: "綜合季節蔬菜炭烤" },
+                    { category: "自選碗/拼盤", tw: "炭火香料香腸", en: "Char-grilled Spiced Sausage", note: "風味濃郁的炭烤香腸" },
+                    { category: "自選碗/拼盤", tw: "金黃鷹嘴豆丸", en: "Falafel", note: "外酥內嫩的鷹嘴豆泥丸" },
+                    { category: "配菜", tw: "綿滑鷹嘴豆泥", en: "Hummus", note: "滑順細緻，適合搭配口袋餅" },
+                    { category: "配菜", tw: "醃漬紅高麗菜", en: "Pickled Red Cabbage", note: "清爽解膩的酸甜口感" },
+                    { category: "配菜", tw: "塔布勒香草沙拉", en: "Tabbouleh Salad", note: "帶有豐富香草氣息的爽口沙拉" },
+                    { category: "配菜", tw: "煙燻茄子泥", en: "Baba Ghanoush", note: "帶有炭烤煙燻風味的茄子泥" },
+                    { category: "配菜", tw: "漆樹果香紅洋蔥", en: "Sumac Red Onion", note: "具備漆樹果獨特果香與酸度" },
+                    { category: "配菜", tw: "柔軟口袋餅", en: "Soft Pita", note: "鬆軟餅皮，是各種醬料的最佳搭配" },
+                    { category: "配菜", tw: "香料薯條", en: "Seasoned French Fries", note: "撒上特製香料的酥脆薯條" },
+                    { category: "配菜", tw: "招牌魔法醬料與佐料", en: "Signature Sauces and Condiments", note: "各式特調醬汁與風味佐料" }
+                ]
+            }
+        ];
+
+        const navContainer = document.getElementById('nav-container');
+        const tbody = document.getElementById('menu-tbody');
+        const bannerImg = document.getElementById('restaurant-image');
+        const nameTwEl = document.getElementById('restaurant-name-tw');
+        const nameEnEl = document.getElementById('restaurant-name-en');
+
+        function init() {
+            menuData.forEach((restaurant, index) => {
+                const btn = document.createElement('button');
+                btn.className = `nav-btn ${index === 0 ? 'active' : 'inactive'}`;
+                btn.onclick = () => loadMenu(restaurant.id, btn);
+
+                const twSpan = document.createElement('span');
+                twSpan.className = "nav-tw";
+                twSpan.textContent = restaurant.nameTw;
+
+                const enSpan = document.createElement('span');
+                enSpan.className = "nav-en";
+                enSpan.textContent = restaurant.nameEn;
+                enSpan.title = restaurant.nameEn; 
+
+                btn.appendChild(twSpan);
+                btn.appendChild(enSpan);
+                navContainer.appendChild(btn);
+            });
+
+            if(menuData.length > 0) {
+                loadMenu(menuData[0].id, navContainer.firstElementChild);
+            }
+        }
+
+        function loadMenu(id, btnElement) {
+            const restaurant = menuData.find(r => r.id === id);
+            if (!restaurant) return;
+
+            // 重置按鈕狀態
+            Array.from(navContainer.children).forEach(child => {
+                child.className = 'nav-btn inactive';
+            });
+            btnElement.className = 'nav-btn active';
+
+            // 更新 Header
+            nameTwEl.textContent = restaurant.nameTw;
+            nameEnEl.textContent = restaurant.nameEn;
+            
+            // 處理圖片 (無網路時觸發 onerror 隱藏圖片，顯示底層 CSS 漸層)
+            const searchQuery = encodeURIComponent(`Disney Cruise Dining ${restaurant.nameEn}`);
+            bannerImg.src = `https://tse1.mm.bing.net/th?q=${searchQuery}&w=1200&h=400&c=7&rs=1&p=0`;
+            bannerImg.style.display = 'block';
+
+            // 渲染表格資料
+            tbody.innerHTML = '';
+            restaurant.items.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="td-category">
+                        <span class="category-badge">${item.category}</span>
+                    </td>
+                    <td class="td-tw">${item.tw}</td>
+                    <td class="td-en">${item.en}</td>
+                    <td class="td-note">${item.note}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
